@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>两位数乘两位数 · 知识点 + 小游戏</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#080d18;color:#eaf0ff;min-height:100vh;padding:12px;
+    background-image:radial-gradient(circle at 15% 0%,#1b2f5e 0%,transparent 55%),
+                     radial-gradient(circle at 85% 20%,#3a1a4a 0%,transparent 50%),
+                     radial-gradient(circle at 50% 100%,#0f2a2f 0%,transparent 55%);
+  }
+  .wrap{max-width:1000px;margin:0 auto}
+  .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .hd h1{font-size:19px;margin:0;font-weight:800}
+  .hd .tag{font-size:11px;color:#ffd76a;border:1px solid rgba(255,215,106,.4);border-radius:99px;padding:3px 9px}
+  .hd .sp{flex:1}
+  .hd .sc{font-size:13px;color:#8fc1ff;font-weight:700}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){ .grid{grid-template-columns:1fr} }
+
+  .card{
+    background:linear-gradient(140deg,rgba(40,66,120,.55),rgba(28,34,58,.6));
+    border:1px solid rgba(110,160,255,.22);border-radius:18px;padding:14px;
+  }
+  .card h2{font-size:15px;margin:0 0 10px;color:#9fd0ff;letter-spacing:1px}
+
+  /* 知识点 */
+  .intro{font-size:15px;line-height:1.75}
+  .stepbox{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .step{
+    flex:1;min-width:130px;background:rgba(255,255,255,.05);border:1px solid rgba(120,170,255,.22);
+    border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.6
+  }
+  .step b{color:#ffd76a}
+  .eg{margin-top:12px;background:rgba(255,215,106,.08);border:1px dashed rgba(255,215,106,.35);
+      border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.7}
+  .eg b{color:#ffd76a}
+
+  /* 小游戏 */
+  .qline{font-size:22px;font-weight:800;text-align:center;letter-spacing:1px;margin:6px 0 4px}
+  .hint{text-align:center;font-size:12px;color:#8ea2c9;margin-bottom:10px}
+
+  .slots{display:flex;gap:8px;justify-content:center;margin:14px 0 6px;flex-wrap:wrap}
+  .slot{
+    width:56px;height:56px;border-radius:14px;border:2px dashed rgba(120,170,255,.45);
+    display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;
+    color:#8ea2c9;transition:.15s;
+  }
+  .slot.small{width:44px;height:44px;font-size:19px}
+  .slot.on{border-style:solid;border-color:#ffd76a;color:#ffd76a;background:rgba(255,215,106,.12);box-shadow:0 0 0 1px rgba(255,215,106,.3)}
+  .slot.hi{border-color:#5cffb0;color:#5cffb0;background:rgba(92,255,176,.12)}
+  .slot.bad{border-color:#ff6b6b;color:#ff6b6b;background:rgba(255,107,107,.12)}
+  .slot+.slot::before{content:'';}
+
+  .opwrap{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0 4px;min-height:60px}
+  .op{
+    width:62px;height:52px;border-radius:14px;border:1px solid rgba(120,170,255,.35);
+    background:rgba(255,255,255,.07);color:#eaf0ff;font-size:23px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;
+    transition:transform .12s;
+  }
+  .op:active{transform:scale(.94)}
+  .op.used{opacity:.25;pointer-events:none}
+  .op.picked{border-color:#ffd76a;box-shadow:0 0 0 1px rgba(255,215,106,.5)}
+
+  .btns{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  button.act{
+    padding:11px 20px;border-radius:14px;border:none;cursor:pointer;font-size:15px;font-weight:800;
+    background:linear-gradient(135deg,#1f53e0,#7a3cf0);color:#fff;
+  }
+  button.act.ghost{background:rgba(255,255,255,.07);border:1px solid rgba(120,170,255,.3);color:#9fd0ff}
+  button.act:active{transform:scale(.97)}
+
+  .msg{text-align:center;font-size:15px;font-weight:800;min-height:24px;margin-top:10px}
+  .msg.ok{color:#5cffb0}
+  .msg.no{color:#ff6b6b}
+
+  .prog{display:flex;gap:4px;justify-content:center;margin-top:8px}
+  .dot{width:8px;height:8px;border-radius:99px;background:rgba(255,255,255,.15)}
+  .dot.done{background:#ffd76a}
+  .dot.now{background:#5cffb0}
+
+  .foot{text-align:center;font-size:11px;color:#7f93bd;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>✖️ 两位数乘两位数</h1>
+    <span class="tag">人教版 三年级下册</span>
+    <span class="sp"></span>
+    <span class="sc" id="score">0 / 0</span>
+  </div>
+
+  <div class="grid">
+    <!-- 左：知识点 -->
+    <div class="card">
+      <h2>📖 知识点</h2>
+      <div class="intro">
+        两个两位数相乘，拆成两步来算：<br>
+        先用<b>个位</b>去乘，再用<b>十位</b>去乘（十位乘出来的数，<b>末位要和十位对齐</b>），最后把两次的和加起来。
+      </div>
+      <div class="stepbox">
+        <div class="step"><b>第 1 步</b><br>23 × 2 = 46</div>
+        <div class="step"><b>第 2 步</b><br>23 × 10 = 230</div>
+        <div class="step"><b>第 3 步</b><br>46 + 230 = 276</div>
+      </div>
+      <div class="eg">
+        <b>例：</b>23 × 12 = 23 × 2 + 23 × 10 = 46 + 230 = <b>276</b><br>
+        <span style="color:#8ea2c9">小提示：十位上的「1」其实是 10，乘出来是 230，不是 23。</span>
+      </div>
+    </div>
+
+    <!-- 右：小游戏 -->
+    <div class="card">
+      <h2>🎮 拖一拖，把它算对</h2>
+      <div class="qline" id="q">23 × 12 = ?</div>
+      <div class="hint">把下面的数字，拖进上面空着的位置</div>
+
+      <div class="slots" id="slots"></div>
+      <div class="opwrap" id="ops"></div>
+
+      <div class="btns">
+        <button class="act ghost" id="btnClear">🔄 清空</button>
+        <button class="act ghost" id="btnNext" style="display:none">下一题 →</button>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="prog" id="prog"></div>
+    </div>
+  </div>
+
+  <div class="foot">学习闯关台 · 知识点小游戏 · 拖动或点选都可以</div>
+</div>
+
+<script>
+// ====== 题库：两位数乘两位数（拆成两步：个位乘、十位乘） ======
+// 每道题给：a、b、第一步结果、第二步结果、最终结果
+const QS = [
+  {a:23, b:12, s1:46,  s2:230, ans:276},
+  {a:14, b:21, s1:14,  s2:280, ans:294},
+  {a:32, b:13, s1:96,  s2:320, ans:416},
+  {a:21, b:34, s1:84,  s2:630, ans:714},
+  {a:12, b:45, s1:60,  s2:480, ans:540},
+  {a:24, b:15, s1:120, s2:240, ans:360},
+  {a:35, b:12, s1:70,  s2:350, ans:420},
+  {a:18, b:21, s1:18,  s2:360, ans:378}
+];
+
+const $ = id => document.getElementById(id);
+let qi = 0, solved = 0, slots = [], ops = [], picked = -1;
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+function buildRound(){
+  const q = QS[qi];
+  $('q').textContent = `${q.a} × ${q.b} = ?`;
+  $('msg').textContent = ''; $('msg').className = 'msg';
+  $('btnNext').style.display = 'none';
+
+  // 3 个待填格：第一步 / 第二步 / 答案
+  slots = [
+    {val: q.s1, label:'第 1 步'},
+    {val: q.s2, label:'第 2 步'},
+    {val: q.ans, label:'答案'}
+  ];
+  $('slots').innerHTML = slots.map((s,i)=>
+    `<div style="text-align:center">
+       <div class="slot" data-i="${i}">?</div>
+       <div style="font-size:11px;color:#8ea2c9;margin-top:3px">${s.label}</div>
+     </div>`).join('');
+
+  // 选项：正确答案 + 2 个干扰项
+  const base = [q.s1, q.s2, q.ans];
+  const wrongs = [];
+  wrongs.push(String(q.s1 + 10));
+  wrongs.push(String(q.s2 + 100));
+  wrongs.push(String(q.ans + 10));
+  const pool = shuffle([...base.map(String), ...wrongs]);
+  // 去重、只留 5 个
+  const seen = new Set(); const uniq = [];
+  for (const x of pool) if (!seen.has(x)) { seen.add(x); uniq.push(x); }
+  ops = uniq.slice(0,5).map((v,i)=>({v, id:i, used:false}));
+
+  paintSlots(); paintOps();
+  $('prog').innerHTML = QS.map((_,i)=>
+    `<div class="dot ${i<qi?'done':''} ${i===qi?'now':''}"></div>`).join('');
+  $('score').textContent = `${solved} / ${QS.length}`;
+}
+
+function paintSlots(){
+  [...document.querySelectorAll('.slot')].forEach((el,i)=>{
+    el.className = 'slot' + (slots[i].filled ? ' on' : '');
+    el.textContent = slots[i].filled || '?';
+  });
+  // 加 drop 监听
+  [...document.querySelectorAll('.slot')].forEach((el,i)=>{});
+}
+
+function paintOps(){
+  $('ops').innerHTML = ops.map((o,i)=>
+    `<div class="op ${o.used?'used':''} ${picked===i?'picked':''}" data-i="${i}" draggable="true">${o.v}</div>`).join('');
+  $('ops').querySelectorAll('.op').forEach(el=>{
+    const i = +el.dataset.i;
+    el.addEventListener('dragstart', e=>{ e.dataTransfer.setData('text/plain', String(i)); });
+    el.addEventListener('click', ()=>{ picked = (picked===i ? -1 : i); paintOps(); });
+  });
+}
+
+// 拖到格子里
+$('slots').addEventListener('dragover', e=>e.preventDefault());
+$('slots').addEventListener('drop', e=>{
+  e.preventDefault();
+  const oi = +e.dataTransfer.getData('text/plain');
+  const slotEl = e.target.closest('.slot');
+  if (!slotEl) return;
+  place(+slotEl.dataset.i, oi);
+});
+
+// 手机：点一个格子选它，再点数字 → 也算拖
+let activeSlot = 0;
+document.addEventListener('click', e=>{
+  const slotEl = e.target.closest('.slot');
+  if (slotEl) { activeSlot = +slotEl.dataset.i; return; }
+  const opEl = e.target.closest('.op');
+  if (opEl && picked >= 0) { place(activeSlot, picked); picked = -1; paintOps(); }
+});
+
+function place(si, oi){
+  const o = ops[oi]; if (!o || o.used) return;
+  if (slots[si].filled) {           // 换掉原来的
+    const old = ops.find(x=>x.v===slots[si].filled); if (old) old.used = false;
+  }
+  slots[si].filled = o.v; o.used = true; picked = -1;
+  paintSlots(); paintOps(); check();
+}
+
+function check(){
+  if (slots.some(s=>!s.filled)) { $('msg').textContent=''; $('msg').className='msg'; return; }
+  const ok = slots.every((s,i)=> String(s.val) === String(s.filled));
+  if (ok){
+    $('msg').textContent = '🎉 全对！下一步是 ' + slots[2].val;
+    $('msg').className = 'msg ok';
+    solved++;
+    [...document.querySelectorAll('.slot')].forEach(el=>el.classList.add('hi'));
+    $('btnNext').style.display = 'inline-block';
+    $('score').textContent = solved + ' / ' + QS.length;
+  } else {
+    $('msg').textContent = '✗ 再想想，草稿：' + QS[qi].a + ' × ' + QS[qi].b + ' = ?';
+    $('msg').className = 'msg no';
+    [...document.querySelectorAll('.slot')].forEach((el,i)=>{
+      if (String(slots[i].val) !== String(slots[i].filled)) el.classList.add('bad');
+    });
+  }
+}
+
+$('btnClear').onclick = ()=>{ slots.forEach(s=>{ if(s.filled){ const o=ops.find(x=>x.v===s.filled); if(o) o.used=false; } delete s.filled; });
+  $('msg').textContent=''; $('msg').className='msg'; paintSlots(); paintOps(); };
+$('btnNext').onclick = ()=>{ qi = (qi+1) % QS.length; buildRound(); };
+
+buildRound();
+</script>
+</body>
+</html>
