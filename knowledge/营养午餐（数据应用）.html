@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>营养午餐（数据应用） · 知识点 + 小游戏</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#080d18;color:#eaf0ff;min-height:100vh;padding:12px;
+    background-image:radial-gradient(circle at 15% 0%,#1b2f5e 0%,transparent 55%),
+                     radial-gradient(circle at 85% 20%,#3a1a4a 0%,transparent 50%),
+                     radial-gradient(circle at 50% 100%,#0f2a2f 0%,transparent 55%);}
+  .wrap{max-width:1000px;margin:0 auto}
+  .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .hd h1{font-size:19px;margin:0;font-weight:800}
+  .hd .tag{font-size:11px;color:#ffd76a;border:1px solid rgba(255,215,106,.4);border-radius:99px;padding:3px 9px}
+  .hd .sp{flex:1}
+  .hd .sc{font-size:13px;color:#8fc1ff;font-weight:700}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){ .grid{grid-template-columns:1fr} }
+  .card{background:linear-gradient(140deg,rgba(40,66,120,.55),rgba(28,34,58,.6));
+    border:1px solid rgba(110,160,255,.22);border-radius:18px;padding:14px}
+  .card h2{font-size:15px;margin:0 0 10px;color:#9fd0ff;letter-spacing:1px}
+  .intro{font-size:15px;line-height:1.75}
+  .eg{margin-top:12px;background:rgba(255,215,106,.08);border:1px dashed rgba(255,215,106,.35);
+      border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.7}
+  .eg b{color:#ffd76a}
+  .qline{font-size:20px;font-weight:800;text-align:center;letter-spacing:1px;margin:6px 0 4px}
+  .hint{text-align:center;font-size:12px;color:#8ea2c9;margin-bottom:10px}
+  .opwrap{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
+  .op{min-width:62px;height:52px;padding:0 12px;border-radius:14px;border:1px solid rgba(120,170,255,.35);
+    background:rgba(255,255,255,.07);color:#eaf0ff;font-size:20px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:.12s}
+  .op:active{transform:scale(.94)}
+  .op.used{opacity:.25;pointer-events:none}
+  .op.right{border-color:#5cffb0;color:#5cffb0;background:rgba(92,255,176,.14)}
+  .op.wrong{border-color:#ff6b6b;color:#ff6b6b;background:rgba(255,107,107,.14)}
+  .btns{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  button.act{padding:11px 20px;border-radius:14px;border:none;cursor:pointer;font-size:15px;font-weight:800;
+    background:linear-gradient(135deg,#1f53e0,#7a3cf0);color:#fff}
+  button.act.ghost{background:rgba(255,255,255,.07);border:1px solid rgba(120,170,255,.3);color:#9fd0ff}
+  button.act:active{transform:scale(.97)}
+  .msg{text-align:center;font-size:15px;font-weight:800;min-height:24px;margin-top:10px}
+  .msg.ok{color:#5cffb0}.msg.no{color:#ff6b6b}
+  .prog{display:flex;gap:4px;justify-content:center;margin-top:8px}
+  .dot{width:8px;height:8px;border-radius:99px;background:rgba(255,255,255,.15)}
+  .dot.done{background:#ffd76a}.dot.now{background:#5cffb0}
+  .foot{text-align:center;font-size:11px;color:#7f93bd;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>🍱 营养午餐（数据应用）</h1>
+    <span class="tag">人教版 四年级下册</span>
+    <span class="sp"></span>
+    <span class="sc" id="score">0 / 0</span>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>📖 知识点</h2>
+      <div class="intro">营养午餐：用统计和搭配，找出既好吃又营养的菜。先看营养成分表，再「一个荤菜 + 一个素菜」来搭配。</div>
+      <div class="eg"><b>例：</b>3 个荤菜 + 3 个素菜，一共 3×3=9 种搭配。</div>
+    </div>
+    <div class="card">
+      <h2>🎮 选一选，把它答对</h2>
+      <div class="qline" id="q">…</div>
+      <div class="hint">点下面正确的选项</div>
+      <div class="opwrap" id="ops"></div>
+      <div class="btns">
+        <button class="act ghost" id="btnNext" style="display:none">下一题 →</button>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="prog" id="prog"></div>
+    </div>
+  </div>
+  <div class="foot">学习闯关台 · 知识点小游戏</div>
+</div>
+<script>
+const QS = [{"q": "3 个荤菜和 3 个素菜，一共有几种搭配？", "a": ["9", "6", "3"], "k": 0, "tip": "3×3=9 种。"}, {"q": "2 个荤菜和 4 个素菜，一共有几种搭配？", "a": ["8", "6", "4"], "k": 0, "tip": "2×4=8 种。"}, {"q": "一份午餐要几个荤菜和一个素菜？", "a": ["1", "2", "3"], "k": 0, "tip": "1 个荤菜 + 1 个素菜。"}, {"q": "看营养表主要看？", "a": ["热量和蛋白质", "颜色", "价格"], "k": 0, "tip": "看热量、蛋白质等。"}, {"q": "下面哪样是荤菜？", "a": ["红烧肉", "青菜", "土豆"], "k": 0, "tip": "红烧肉是荤菜。"}, {"q": "下面哪样是素菜？", "a": ["青菜", "鱼", "猪肉"], "k": 0, "tip": "青菜是素菜。"}, {"q": "4 个荤菜和 3 个素菜，一共几种搭配？", "a": ["12", "7", "8"], "k": 0, "tip": "4×3=12 种。"}, {"q": "搭配时要考虑？", "a": ["营养均衡", "只看价格", "只看颜色"], "k": 0, "tip": "要考虑营养均衡。"}];
+let qi = 0, solved = 0, locked = false;
+const $ = id => document.getElementById(id);
+function paint(){
+  const q = QS[qi];
+  $('q').textContent = q.q;
+  $('opwrap'); 
+  $('ops').innerHTML = q.a.map((t,i)=>`<div class="op" data-i="${i}">${t}</div>`).join('');
+  $('msg').textContent=''; $('msg').className='msg';
+  $('btnNext').style.display='none';
+  locked = false;
+  $('prog').innerHTML = QS.map((_,i)=>`<div class="dot ${i<qi?'done':''} ${i===qi?'now':''}"></div>`).join('');
+  $('score').textContent = solved + ' / ' + QS.length;
+  $('ops').querySelectorAll('.op').forEach(op => op.onclick = () => {
+    if (locked) return;
+    const i = +op.dataset.i;
+    if (i === q.k) {
+      locked = true; solved++;
+      op.classList.add('right');
+      $('ops').querySelectorAll('.op').forEach(o=>o.classList.add('used'));
+      $('msg').textContent = '🎉 对！' + (q.tip||'');
+      $('msg').className = 'msg ok';
+      $('btnNext').style.display = 'inline-block';
+      $('score').textContent = solved + ' / ' + QS.length;
+    } else {
+      op.classList.add('wrong');
+      $('msg').textContent = '✗ 再想想';
+      $('msg').className = 'msg no';
+    }
+  });
+}
+$('btnNext').onclick = () => { qi = (qi+1) % QS.length; paint(); };
+paint();
+</script>
+</body>
+</html>
