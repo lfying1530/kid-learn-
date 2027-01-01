@@ -154,6 +154,7 @@
   .winbox .big{font-size:64px;line-height:1}
   .winbox .t{font-size:24px;font-weight:800;margin:10px 0 4px}
   .winbox .d{color:#93a4c9;font-size:15px;margin-bottom:20px}
+  .btn2{width:100%;padding:16px;border-radius:14px;font-size:19px;font-weight:700;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#dfe8ff;cursor:pointer;height:64px}
   .winbox .btn2{
     width:100%;padding:16px;border-radius:14px;font-size:17px;font-weight:700;
     border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#dfe8ff;
@@ -299,6 +300,19 @@ function bgmStop() { bgmOn = false; if (bgmTimer) clearInterval(bgmTimer); bgmTi
 document.addEventListener('pointerdown', () => { if (!bgmOn && save.sound) bgmStart(); }, { once: true });
 
 // ===== 朗读 =====
+if ('speechSynthesis' in window) { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => {}; }
+function speakZh(text) {
+  if (!('speechSynthesis' in window)) { speak(text, 'zh'); return; }
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN'; u.rate = 0.95; u.pitch = 1;
+    const voices = window.speechSynthesis.getVoices();
+    const v = voices.find(v => /zh[-_]CN/i.test(v.lang));
+    if (v) u.voice = v;
+    window.speechSynthesis.speak(u);
+  } catch (e) { speak(text, 'zh'); }
+}
 let audioEl = null;
 function speak(text, lang = 'en') {
   const u = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(text)}&type=${lang === 'zh' ? 2 : 1}`;
@@ -401,17 +415,48 @@ function renderSubject() {
 // ===== 页面 3：讲解 =====
 function renderLearn(lv) {
   const L = lv.learn;
+  const steps = L.steps && L.steps.length ? L.steps : [L.intro];
+  let si = 0;
+
   app.innerHTML = `
     <div class="topbar"><button class="back" id="back">← 返回</button>
-      <div class="prog"><i style="width:0%"></i></div><div class="score">先看讲解</div></div>
+      <div class="prog"><i id="lprog" style="width:0%"></i></div><div class="score" id="lcount">1/${steps.length}</div></div>
     <div class="qcard">
-      <div class="qhead"><span class="lvtag">${lv.icon || ''} ${lv.name}</span><span>📖</span></div>
-      <div class="qtext" style="font-size:20px;line-height:1.6">${L.intro}</div>
-      <div class="feedback ok" style="text-align:left;margin:14px 0">${L.eg}</div>
-      <button class="nextbtn" id="go">看懂了，开始做题 →</button>
+      <div class="qhead"><span class="lvtag">${lv.icon || ''} ${lv.name}</span><span>📖 一步一步看</span></div>
+      <div id="stepbox" style="min-height:120px;display:flex;align-items:center">
+        <div id="steptext" class="qtext" style="font-size:24px;line-height:1.6"></div>
+      </div>
+      <div id="dots" style="display:flex;gap:6px;justify-content:center;margin:10px 0"></div>
+      <div style="display:flex;gap:10px">
+        <button class="btn2" id="prev" style="flex:1">← 上一步</button>
+        <button class="btn2" id="read" style="flex:1">🔊 读给我听</button>
+        <button class="nextbtn" id="nextstep" style="flex:1;margin-top:0">下一步 →</button>
+      </div>
+      <button class="nextbtn" id="go" style="margin-top:10px;display:none">看懂了，开始做题 →</button>
     </div>`;
+
+  function paint() {
+    document.getElementById('steptext').textContent = steps[si];
+    document.getElementById('lprog').style.width = Math.round((si + 1) / steps.length * 100) + '%';
+    document.getElementById('lcount').textContent = (si + 1) + '/' + steps.length;
+    document.getElementById('dots').innerHTML = steps.map((_, i) =>
+      `<div class="dot ${i < si ? 'done' : ''} ${i === si ? 'now' : ''}" style="width:10px;height:10px"></div>`).join('');
+    document.getElementById('prev').style.visibility = si === 0 ? 'hidden' : 'visible';
+    document.getElementById('nextstep').style.display = si >= steps.length - 1 ? 'none' : 'block';
+    document.getElementById('go').style.display = si >= steps.length - 1 ? 'block' : 'none';
+    const el = document.getElementById('steptext');
+    el.style.opacity = 0;
+    setTimeout(() => { el.style.transition = 'opacity .25s'; el.style.opacity = 1; }, 20);
+    sfx.click();
+    if (save.sound) speakZh(steps[si]);
+  }
+
   document.getElementById('back').onclick = () => renderSubject();
+  document.getElementById('prev').onclick = () => { if (si > 0) { si--; paint(); } };
+  document.getElementById('nextstep').onclick = () => { if (si < steps.length - 1) { si++; paint(); } };
+  document.getElementById('read').onclick = () => speakZh(steps[si]);
   document.getElementById('go').onclick = () => { sfx.click(); renderQuestion(); };
+  paint();
 }
 
 // ===== 页面 4：题目 =====
