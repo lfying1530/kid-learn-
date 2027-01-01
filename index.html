@@ -169,6 +169,36 @@
   .wordrow .sp{background:none;border:1px solid rgba(120,180,255,.4);color:#9fd0ff;
     border-radius:99px;padding:4px 10px;font-size:13px;cursor:pointer;flex:0 0 auto}
 
+
+  /* ===== 年级卡 / 知识点行 ===== */
+  .gradegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .gcard{
+    background:linear-gradient(120deg,rgba(40,66,120,.55),rgba(28,34,58,.55));
+    border:1px solid rgba(110,160,255,.22);border-radius:16px;padding:12px 10px;text-align:center;cursor:pointer;
+  }
+  .gcard.on{border-color:#ffd76a;box-shadow:0 0 0 1px rgba(255,215,106,.3),0 6px 22px rgba(255,215,106,.12)}
+  .gcard .gn{font-size:20px;font-weight:800}
+  .gcard .gd{font-size:11px;color:#8ea2c9;margin-top:3px}
+  .kp{
+    display:flex;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px;border-radius:14px;
+    background:rgba(255,255,255,.04);border:1px solid rgba(110,160,255,.18);cursor:pointer;
+  }
+  .kp.done{border-color:rgba(255,215,106,.5)}
+  .kp .kptxt{flex:1;min-width:0}
+  .kp .kpn{font-size:16px;font-weight:700}
+  .kp .kpm{font-size:11px;color:#8ea2c9;margin-top:2px}
+  .kp .kpk{font-size:18px}
+  .progbar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0 12px}
+  .progbar i{display:block;height:100%;background:linear-gradient(90deg,#4f7cff,#ffd76a);border-radius:99px}
+  .exportbtn{
+    width:100%;padding:12px;border-radius:14px;border:1px solid rgba(120,170,255,.35);
+    background:rgba(255,255,255,.05);color:#9fd0ff;font-size:15px;font-weight:700;cursor:pointer;margin-top:6px;
+  }
+  .seg{display:flex;gap:8px;margin:8px 0 12px}
+  .seg .sg{flex:1;text-align:center;padding:9px 0;border-radius:12px;font-size:14px;font-weight:700;
+    background:rgba(255,255,255,.05);border:1px solid rgba(120,170,255,.22);color:#9fb3d9;cursor:pointer}
+  .seg .sg.on{background:linear-gradient(135deg,#1f53e0,#7a3cf0);color:#fff;border-color:transparent}
+
   .foot{text-align:center;font-size:12px;color:#7f93bd;margin-top:20px;letter-spacing:1px}
 </style>
 </head>
@@ -176,29 +206,48 @@
 <div class="wrap">
   <div class="hud" id="hud"></div>
   <div id="app"></div>
-  <div class="foot">三年级 · 人教数学 · 外研英语</div>
+  <div class="foot">人教数学 · 外研英语 · 按年级学习</div>
 </div>
 
+
 <script type="module">
-import { math3A } from './data/math3a.js';
-import { english3A } from './data/english3a.js';
+import { math3A } from './data/math3a.js?v=20270101';
+import { math4B } from './data/math4b.js?v=20270101';
+import { math3B } from './data/math3b.js?v=20270101';
+import { english3A } from './data/english3a.js?v=20270101';
+import { mathTree } from './data/tree.js?v=20270101';
 
-const SUBJECTS = [
-  { id: 'math', name: '数学', sub: '人教版 三年级上册', levels: math3A },
-  { id: 'english', name: '英语', sub: '外研版 三年级上册', levels: english3A },
-];
+// ===== 年级 / 科目 数据结构 =====
+// 目前有内容：三上数学、三下数学、三上英语。其余年级只有知识点树，没有题。
+const GRADES = ['1上','1下','2上','2下','3上','3下','4上','4下','5上','5下','6上','6下'];
 
-// ================= 存档 =================
+const DATA = {
+  '3上': { math: math3A, english: english3A },
+  '3下': { math: math3B },
+  '4下': { math: math4B },
+};
+
+// 从 tree 里取某年级的数学知识点（大分类/子分类/名称）
+function treePoints(grade) {
+  const out = [];
+  mathTree.forEach(big => big.cats.forEach(cat => cat.points.forEach(p => {
+    if (p.grade === grade) out.push({ big: big.name, cat: cat.name, name: p.name });
+  })));
+  return out;
+}
+
+// ===== 存档 =====
 const KEY = 'kid-learn-v2';
 let save = JSON.parse(localStorage.getItem(KEY) || '{}');
 if (!save.stars) save.stars = 0;
 if (!save.done) save.done = {};
-if (!save.words) save.words = {};   // 已学会的单词
-if (!save.items) save.items = [];   // 装备
+if (!save.words) save.words = {};
+if (!save.items) save.items = [];
+if (!save.learned) save.learned = {};   // 已学知识点（勾选）
 if (save.sound === undefined) save.sound = true;
 function persist() { localStorage.setItem(KEY, JSON.stringify(save)); }
 
-// ================= 音效（WebAudio 合成，不依赖文件） =================
+// ===== 音效 =====
 let AC = null;
 function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); return AC; }
 function tone(freq, dur = 0.12, type = 'sine', vol = 0.16, delay = 0) {
@@ -220,14 +269,12 @@ const sfx = {
   lock() { tone(140, 0.12, 'square', 0.07); },
 };
 
-// ================= 背景音乐（WebAudio 现场合成，循环） =================
+// ===== 背景音乐 =====
 let bgmTimer = null, bgmOn = false;
-const BGM_SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25]; // C大调五声感
+const BGM_SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
 function bgmStep() {
   if (!bgmOn || !save.sound) return;
-  const c = ac();
-  const t = c.currentTime;
-  // 低音垫
+  const c = ac(); const t = c.currentTime;
   const bass = c.createOscillator(), bg = c.createGain();
   bass.type = 'triangle'; bass.frequency.value = 130.81;
   bg.gain.setValueAtTime(0.0001, t);
@@ -235,7 +282,6 @@ function bgmStep() {
   bg.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
   bass.connect(bg); bg.connect(c.destination);
   bass.start(t); bass.stop(t + 1.6);
-  // 随机两三个高音，形成轻快的旋律
   for (let i = 0; i < 3; i++) {
     const f = BGM_SCALE[Math.floor(Math.random() * BGM_SCALE.length)];
     const tt = t + i * 0.42 + Math.random() * 0.08;
@@ -248,105 +294,145 @@ function bgmStep() {
     o.start(tt); o.stop(tt + 0.55);
   }
 }
-function bgmStart() {
-  if (bgmOn) return;
-  bgmOn = true;
-  bgmStep();
-  bgmTimer = setInterval(bgmStep, 1600);
-}
-function bgmStop() {
-  bgmOn = false;
-  if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
-}
-document.addEventListener('pointerdown', () => {
-  if (save.sound && !bgmOn) { bgmStart(); }
-}, { once: true });
+function bgmStart() { if (bgmOn) return; bgmOn = true; bgmStep(); bgmTimer = setInterval(bgmStep, 1600); }
+function bgmStop() { bgmOn = false; if (bgmTimer) clearInterval(bgmTimer); bgmTimer = null; }
+document.addEventListener('pointerdown', () => { if (!bgmOn && save.sound) bgmStart(); }, { once: true });
 
-// ================= 英语点读 =================
+// ===== 朗读 =====
 let audioEl = null;
 function speak(text, lang = 'en') {
-  if (!text) return;
   const u = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(text)}&type=${lang === 'zh' ? 2 : 1}`;
-  try {
-    if (!audioEl) audioEl = new Audio();
-    audioEl.pause();
-    audioEl.src = u;
-    audioEl.currentTime = 0;
-    audioEl.play().catch(() => {});
-  } catch (e) {}
+  if (audioEl) { try { audioEl.pause(); } catch (e) {} }
+  audioEl = new Audio(u); audioEl.play().catch(() => {});
 }
 
-// ================= 状态 =================
-let cur = { subject: 0, level: null, qi: 0, wrong: 0, answered: false, combo: 0, learned: [] };
+// ===== 状态 =====
+let cur = { grade: '3上', subject: 'math', mode: 'sync', level: null, qi: 0, wrong: 0, answered: false, combo: 0, learned: [] };
 const app = document.getElementById('app');
 const hud = document.getElementById('hud');
 
 function renderHud() {
+  const learned = Object.keys(save.learned).filter(k => save.learned[k]).length;
   hud.innerHTML = `
-    <div class="logo">🧭 学习<b>闯关台</b></div>
+    <div class="logo">🧭 学习闯关台</div>
     <div class="spacer"></div>
     <div class="chip">⭐ ${save.stars}</div>
-    <button class="iconbtn ${save.sound ? 'on' : ''}" id="soundbtn" title="音效开关">${save.sound ? '🔊' : '🔇'}</button>`;
-  document.getElementById('soundbtn').onclick = () => {
+    <div class="chip blue">已学 ${learned}</div>
+    <button class="iconbtn ${save.sound ? 'on' : ''}" id="snd">${save.sound ? '🔊' : '🔇'}</button>`;
+  document.getElementById('snd').onclick = () => {
     save.sound = !save.sound; persist(); renderHud();
-    if (save.sound) { bgmStart(); sfx.click(); } else { bgmStop(); }
+    if (save.sound) bgmStart(); else bgmStop();
   };
 }
 
-function renderHome() {
-  const s = SUBJECTS[cur.subject];
-  const tabs = SUBJECTS.map((x, i) =>
-    `<div class="tab ${i === cur.subject ? 'on' : ''}" data-i="${i}">${x.name}<span class="badge">${x.sub}</span></div>`).join('');
-
-  // 全部单元自由选择（不再锁）
-  const levels = s.levels.map((lv, i) => {
-    const done = !!save.done[lv.id];
-    return `<div class="level ${done ? 'done' : ''}" data-i="${i}">
-      <div class="ico">${lv.icon}</div>
-      <div class="txt"><div class="n">${lv.name}</div><div class="m">${lv.qs.length} 题${done ? ' · 已通关' : ''}</div></div>
-      <div class="st">${done ? '⭐' : '▶'}</div>
-    </div>`;
+// ===== 页面 1：年级选择 =====
+function renderGrades() {
+  renderHud();
+  const cards = GRADES.map(g => {
+    const subj = Object.keys(DATA[g] || {}).length;
+    const has = subj > 0;
+    return `<div class="gcard ${g === cur.grade ? 'on' : ''}" data-g="${g}">
+      <div class="gn">${g}</div><div class="gd">${has ? '有内容' : '待补'}</div></div>`;
   }).join('');
-
-  app.innerHTML = `<div class="tabs">${tabs}</div>${levels}`;
-  app.querySelectorAll('.tab').forEach(t => t.onclick = () => { cur.subject = +t.dataset.i; sfx.click(); renderHome(); });
-  app.querySelectorAll('.level').forEach(l => l.onclick = () => {
-    if (l.classList.contains('locked')) { sfx.lock(); return; }
-    cur.level = +l.dataset.i; cur.qi = 0; cur.wrong = 0; cur.answered = false; cur.combo = 0; cur.learned = [];
-    sfx.click(); renderQuestion();
+  app.innerHTML = `
+    <div class="seg">
+      <div class="sg ${cur.mode === 'sync' ? 'on' : ''}" data-m="sync">同步学（当前学期）</div>
+      <div class="sg ${cur.mode === 'pre' ? 'on' : ''}" data-m="pre">提前学（下一学期）</div>
+    </div>
+    <div style="font-size:13px;color:#8ea2c9;margin:0 0 8px">选年级（点一下进入）</div>
+    <div class="gradegrid">${cards}</div>
+    <button class="exportbtn" id="exp">📤 导出学习记录</button>`;
+  app.querySelectorAll('.gcard').forEach(c => c.onclick = () => { cur.grade = c.dataset.g; sfx.click(); renderSubject(); });
+  app.querySelectorAll('.sg').forEach(b => b.onclick = () => {
+    cur.mode = b.dataset.m; sfx.click();
+    const i = GRADES.indexOf(cur.grade);
+    if (cur.grade === '3上' && cur.mode === 'pre') cur.grade = '3下';
+    else if (cur.grade === '3下' && cur.mode === 'sync') cur.grade = '3上';
+    renderGrades();
   });
+  document.getElementById('exp').onclick = exportRecord;
 }
 
+// ===== 页面 2：科目 → 知识点列表 =====
+function renderSubject() {
+  const g = cur.grade;
+  const has = DATA[g] || {};
+  const subjTabs = [['math', '数学'], ['english', '英语']].map(([id, nm]) =>
+    `<div class="tab ${cur.subject === id ? 'on' : ''}" data-s="${id}">${nm}<span class="badge">${has[id] ? has[id].length + ' 关' : '待补'}</span></div>`).join('');
+  const levels = has[cur.subject] || [];
+  const kps = levels.length ? levels.map((lv, i) => {
+    const done = !!save.done[lv.id];
+    const learned = !!save.learned[lv.id];
+    return `<div class="kp ${done ? 'done' : ''}" data-i="${i}">
+      <div class="kpk">${done ? '⭐' : (learned ? '✅' : '▶')}</div>
+      <div class="kptxt"><div class="kpn">${lv.icon || ''} ${lv.name}</div>
+      <div class="kpm">${lv.qs.length} 题${learned ? ' · 已学' : ''}${done ? ' · 已通关' : ''}</div></div>
+      <div class="kpk" data-game="${lv.name}" title="打开知识点小游戏">🎮</div>
+      <div class="kpk" data-tick="${lv.id}">${learned ? '☑' : '◻'}</div>
+    </div>`;
+  }).join('') : `<div style="color:#8ea2c9;font-size:14px;margin-top:20px">${g} 的${cur.subject === 'math' ? '数学' : '英语'}题目还没出，先把知识点看了：<br><br>` +
+    treePoints(g).map(p => `<div class="kp"><div class="kpk">📘</div><div class="kptxt"><div class="kpn">${p.name}</div><div class="kpm">${p.big} · ${p.cat}</div></div></div>`).join('') + `</div>`;
+
+  const learned = Object.keys(save.learned).filter(k => save.learned[k]).length;
+  app.innerHTML = `
+    <div class="topbar"><button class="back" id="back">← 返回年级</button>
+      <div class="prog"><i style="width:${levels.length ? Math.round(learned / levels.length * 100) : 0}%"></i></div>
+      <div class="score">${g}</div></div>
+    <div class="tabs">${subjTabs}</div>
+    ${kps}
+    <button class="exportbtn" id="exp">📤 导出学习记录</button>`;
+  document.getElementById('back').onclick = () => renderGrades();
+  app.querySelectorAll('.tab').forEach(t => t.onclick = () => { cur.subject = t.dataset.s; sfx.click(); renderSubject(); });
+  app.querySelectorAll('.kp').forEach(el => {
+    if (el.dataset.i === undefined) return;
+    el.onclick = (e) => {
+      const gbtn = e.target.closest('[data-game]');
+      if (gbtn) { e.stopPropagation(); const n = gbtn.dataset.game; window.open('./knowledge/' + encodeURIComponent(n) + '.html','_blank'); return; }
+      const tick = e.target.closest('[data-tick]');
+      if (tick) { e.stopPropagation(); save.learned[tick.dataset.tick] = !save.learned[tick.dataset.tick]; persist(); renderHud(); renderSubject(); return; }
+      cur.level = +el.dataset.i; cur.qi = 0; cur.wrong = 0; cur.answered = false; cur.combo = 0; cur.learned = [];
+      sfx.click();
+      if (levels[cur.level].learn) renderLearn(levels[cur.level]); else renderQuestion();
+    };
+  });
+  if (document.getElementById('exp')) document.getElementById('exp').onclick = exportRecord;
+}
+
+// ===== 页面 3：讲解 =====
+function renderLearn(lv) {
+  const L = lv.learn;
+  app.innerHTML = `
+    <div class="topbar"><button class="back" id="back">← 返回</button>
+      <div class="prog"><i style="width:0%"></i></div><div class="score">先看讲解</div></div>
+    <div class="qcard">
+      <div class="qhead"><span class="lvtag">${lv.icon || ''} ${lv.name}</span><span>📖</span></div>
+      <div class="qtext" style="font-size:20px;line-height:1.6">${L.intro}</div>
+      <div class="feedback ok" style="text-align:left;margin:14px 0">${L.eg}</div>
+      <button class="nextbtn" id="go">看懂了，开始做题 →</button>
+    </div>`;
+  document.getElementById('back').onclick = () => renderSubject();
+  document.getElementById('go').onclick = () => { sfx.click(); renderQuestion(); };
+}
+
+// ===== 页面 4：题目 =====
 function renderQuestion() {
-  const s = SUBJECTS[cur.subject];
-  const lv = s.levels[cur.level];
+  const levels = DATA[cur.grade][cur.subject];
+  const lv = levels[cur.level];
   const q = lv.qs[cur.qi];
   const total = lv.qs.length;
   const pct = Math.round(cur.qi / total * 100);
-
-  let speakBtn = '';
-  if (q.en) speakBtn = `<button class="speak" id="speak"><b>🔊</b> 点这里听</button>`;
-  else if (cur.subject === 1 && q.a && q.a[q.k]) speakBtn = `<button class="speak" id="speak"><b>🔊</b> 点这里听</button>`;
-
   app.innerHTML = `
-    <div class="topbar">
-      <button class="back" id="back">← 返回</button>
+    <div class="topbar"><button class="back" id="back">← 返回</button>
       <div class="prog"><i style="width:${pct}%"></i></div>
-      <div class="score">${cur.qi + 1}/${total}</div>
-    </div>
+      <div class="score">${cur.qi + 1}/${total}</div></div>
     <div class="qcard">
-      <div class="qhead"><span class="lvtag">${lv.icon} ${lv.name}</span><span>${'❖'.repeat(Math.min(3, cur.combo))}</span></div>
-      ${speakBtn}
+      <div class="qhead"><span class="lvtag">${lv.icon || ''} ${lv.name}</span><span>${'❖'.repeat(Math.min(3, cur.combo))}</span></div>
       <div class="qtext">${q.q}</div>
       <div id="opts"></div>
       <div class="feedback" id="fb"></div>
       <button class="nextbtn" id="next" disabled>下一题</button>
     </div>`;
-
-  document.getElementById('back').onclick = () => { renderHome(); };
-  if (q.en) document.getElementById('speak').onclick = () => speak(q.en, 'en');
-  else if (speakBtn) document.getElementById('speak').onclick = () => speak(q.a[q.k], 'en');
-
+  document.getElementById('back').onclick = () => renderSubject();
   const opts = document.getElementById('opts');
   q.a.forEach((txt, i) => {
     const b = document.createElement('button');
@@ -370,54 +456,63 @@ function pick(i, q, opts) {
   if (i === q.k) {
     cur.combo++; sfx.ok();
     fb.className = 'feedback ok';
-    fb.innerHTML = '✓ 对！' + (q.tip ? ' ' + q.tip : '') +
-      (q.gram ? `<div class="gram">📌 语法：${q.gram}</div>` : '');
-    // 英语题答对 → 自动读一遍
-    if (q.en && cur.subject === 1) setTimeout(() => speak(q.en, 'en'), 250);
-    // 记录学到的词
-    if (q.en) { cur.learned.push({ en: q.en, zh: q.a[q.k] }); }
+    fb.innerHTML = '✓ 对！' + (q.tip ? ' ' + q.tip : '');
+    if (q.en && cur.subject === 'english') setTimeout(() => speak(q.en, 'en'), 250);
+    if (q.en) cur.learned.push({ en: q.en, zh: q.a[q.k] });
   } else {
     cur.combo = 0; sfx.no(); cur.wrong++;
     btns[i].classList.add('wrong');
     fb.className = 'feedback no';
-    fb.innerHTML = '✗ 正确答案：' + q.a[q.k] + (q.tip ? '　' + q.tip : '') +
-      (q.gram ? `<div class="gram">📌 语法：${q.gram}</div>` : '');
+    fb.innerHTML = '✗ 正确答案：' + q.a[q.k] + (q.tip ? '　' + q.tip : '');
   }
   document.getElementById('next').disabled = false;
 }
 
+// ===== 页面 5：过关 =====
 function renderWin(lv) {
   const perfect = cur.wrong === 0;
   if (perfect) {
     if (!save.done[lv.id]) { save.done[lv.id] = 1; save.stars += 1; }
+    save.learned[lv.id] = true;
     cur.learned.forEach(w => { if (w.en) save.words[w.en] = w.zh; });
     persist();
   }
   sfx.win();
-  let wordList = '';
-  if (cur.learned.length) {
-    wordList = `<div style="text-align:left;margin-top:16px">
-      <div style="font-size:14px;color:#8fb0e6;margin-bottom:8px">📖 这一关学到的词（点 🔊 再听一遍）</div>
-      ${cur.learned.map(w => `<div class="wordrow"><span class="w">${w.en}</span><span class="c">${w.zh}</span>
-        <button class="sp" data-en="${w.en.replace(/"/g, '&quot;')}">🔊</button></div>`).join('')}
-    </div>`;
-  }
   app.innerHTML = `
     <div class="winbox">
       <div class="big">${perfect ? '🏆' : '💪'}</div>
       <div class="t">${perfect ? '完美过关！' : '过关啦（错 ' + cur.wrong + ' 题）'}</div>
-      <div class="d">${perfect ? '⭐ 点亮一颗星，下一关解锁' : '再挑战一次可以拿满星'}</div>
+      <div class="d">${perfect ? '⭐ 点亮一颗星' : '再挑战一次可以拿满星'}</div>
       <button class="btn2" id="again">🔁 再来一次</button>
-      <button class="btn2" id="home">🗺 回关卡列表</button>
-      ${wordList}
+      <button class="btn2" id="home">🗺 回知识点列表</button>
     </div>`;
   document.getElementById('again').onclick = () => { cur.qi = 0; cur.wrong = 0; cur.learned = []; renderQuestion(); };
-  document.getElementById('home').onclick = () => renderHome();
-  app.querySelectorAll('.wordrow .sp').forEach(b => b.onclick = () => speak(b.dataset.en, 'en'));
+  document.getElementById('home').onclick = () => renderSubject();
 }
 
-renderHud();
-renderHome();
+// ===== 导出学习记录 =====
+function exportRecord() {
+  const lines = ['凤英学习台 学习记录 ' + new Date().toLocaleString('zh-CN'), ''];
+  GRADES.forEach(g => {
+    const has = DATA[g] || {};
+    Object.keys(has).forEach(sub => {
+      const lvs = has[sub];
+      const done = lvs.filter(l => save.done[l.id]).length;
+      if (!done && g !== cur.grade) return;
+      lines.push(`${g} ${sub === 'math' ? '数学' : '英语'}：已通关 ${done}/${lvs.length}`);
+      lvs.forEach(l => lines.push(`   ${save.done[l.id] ? '✔' : '○'} ${l.name}`));
+    });
+  });
+  const text = lines.join('\n');
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '学习记录-' + new Date().toISOString().slice(0, 10) + '.txt';
+  a.click();
+  app.innerHTML += `<pre style="white-space:pre-wrap;font-size:13px;background:rgba(255,255,255,.06);padding:12px;border-radius:12px;margin-top:12px">${text.replace(/</g,'&lt;')}</pre>`;
+}
+
+renderGrades();
 </script>
 </body>
 </html>
